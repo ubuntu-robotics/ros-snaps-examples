@@ -60,6 +60,10 @@ jobs:
           # Select the example we want to build
           path: "${{ matrix.dir }}"
           channel: ${{ steps.snapcraft.outputs.channel }}
+          # Legacy snapcraft (7.x/8.x) fails against LXD 6, which is the
+          # snapd default track on ubuntu-26.04 runners; pin the track that
+          # was default on ubuntu-24.04 runners where these legs last passed.
+          lxd-channel: 5.21/stable
 
       - name: Check snap build output
         id: check-build-output
