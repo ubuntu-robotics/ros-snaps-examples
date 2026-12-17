@@ -25,13 +25,62 @@ jobs:
   # Run snapcraft for each example
   run_tests:
     needs: collect_dirs
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.runner }}
     strategy:
       fail-fast: false
       matrix:
         dir: ${{ fromJson(needs.collect_dirs.outputs.dirs) }}
         exclude:
          - dir: "./github_action_private_source/snapcraft.yaml"
+        include:
+          # Legacy snapcraft (7.x/8.x) builds break on ubuntu-26.04 runners
+          # (provider misdetection, LXD 6 incompatibility, snapd failing to
+          # start in EOL-base containers). Pin those examples to ubuntu-24.04,
+          # the runner image where they last passed (2026-10-15).
+          - dir: "./components_stage_snap_foxy_core20/ros2_talker_component"
+            runner: ubuntu-24.04
+          - dir: "./components_stage_snap_foxy_core20/ros2_listener_component"
+            runner: ubuntu-24.04
+          - dir: "./shared_memory_foxy_core20/disable-shared-memory-compile-time"
+            runner: ubuntu-24.04
+          - dir: "./shared_memory_foxy_core20/disable-shared-memory-run-time"
+            runner: ubuntu-24.04
+          - dir: "./shared_memory_foxy_core20/private-shared-memory"
+            runner: ubuntu-24.04
+          - dir: "./shared_memory_foxy_core20/public-shared-memory"
+            runner: ubuntu-24.04
+          - dir: "./non_lts_galactic"
+            runner: ubuntu-24.04
+          - dir: "./source_pkg_dashing_core18"
+            runner: ubuntu-24.04
+          - dir: "./source_pkg_foxy_core20"
+            runner: ubuntu-24.04
+          - dir: "./source_pkg_melodic_core18"
+            runner: ubuntu-24.04
+          - dir: "./source_pkg_noetic_core20"
+            runner: ubuntu-24.04
+          - dir: "./rosinstall_noetic_core20"
+            runner: ubuntu-24.04
+          - dir: "./github_action"
+            runner: ubuntu-latest
+          - dir: "./content_sharing_humble_core22"
+            runner: ubuntu-latest
+          - dir: "./content_sharing_jazzy_core24"
+            runner: ubuntu-latest
+          - dir: "./orchestration_humble_core22"
+            runner: ubuntu-latest
+          - dir: "./ros_opt_data_noetic_core22"
+            runner: ubuntu-latest
+          - dir: "./source_pkg_humble_core22"
+            runner: ubuntu-latest
+          - dir: "./source_pkg_jazzy_core24"
+            runner: ubuntu-latest
+          - dir: "./source_pkg_lyrical_core26"
+            runner: ubuntu-latest
+          - dir: "./talker_listener_jazzy_core24"
+            runner: ubuntu-latest
+          - dir: "./talker_listener_zenoh_core24"
+            runner: ubuntu-latest
     name: "Snap ${{ matrix.dir }}"
     steps:
       - uses: actions/checkout@v4
@@ -53,9 +102,6 @@ jobs:
         id: build-snap
         env:
           SNAPCRAFT_ENABLE_EXPERIMENTAL_EXTENSIONS: 1
-          # Legacy snapcraft (7.x/8.x) misdetects the ubuntu-26.04 runner as
-          # an OCI container and requires multipass; force the LXD provider.
-          SNAPCRAFT_BUILD_ENVIRONMENT: lxd
         with:
           # Select the example we want to build
           path: "${{ matrix.dir }}"
