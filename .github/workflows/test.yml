@@ -90,22 +90,32 @@ jobs:
         run: |
           if [[ "${{ matrix.dir }}" == *core18* ]]; then
             echo "channel=7.x/stable" >> $GITHUB_OUTPUT
+            echo "lxd-channel=5.21/stable" >> $GITHUB_OUTPUT
           elif [[ "${{ matrix.dir }}" == *core20* ]]; then
             echo "channel=8.x/stable" >> $GITHUB_OUTPUT
+            echo "lxd-channel=5.21/stable" >> $GITHUB_OUTPUT
           elif [[ "${{ matrix.dir }}" == *non_lts_galactic* ]]; then
             echo "channel=8.x/stable" >> $GITHUB_OUTPUT
+            echo "lxd-channel=5.21/stable" >> $GITHUB_OUTPUT
           else
             echo "channel=stable" >> $GITHUB_OUTPUT
+            echo "lxd-channel=" >> $GITHUB_OUTPUT
           fi
 
       - uses: canonical/craft-actions/snapcraft/pack@a59addd75d04a3002887e699abee4f60bf1c7621 # v1.1.0
         id: build-snap
         env:
           SNAPCRAFT_ENABLE_EXPERIMENTAL_EXTENSIONS: 1
+          # Legacy snapcraft (7.x/8.x) misdetects the runner as an OCI
+          # container and requires multipass; force the LXD provider.
+          SNAPCRAFT_BUILD_ENVIRONMENT: lxd
         with:
           # Select the example we want to build
           path: "${{ matrix.dir }}"
           channel: ${{ steps.snapcraft.outputs.channel }}
+          # latest/stable moved to LXD 6, which legacy snapcraft cannot
+          # launch build instances from; pin the LTS track for those legs.
+          lxd-channel: ${{ steps.snapcraft.outputs.lxd-channel }}
 
       - name: Check snap build output
         id: check-build-output
