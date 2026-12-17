@@ -53,6 +53,9 @@ jobs:
         id: build-snap
         env:
           SNAPCRAFT_ENABLE_EXPERIMENTAL_EXTENSIONS: 1
+          # Legacy snapcraft (7.x/8.x) misdetects the ubuntu-26.04 runner as
+          # an OCI container and requires multipass; force the LXD provider.
+          SNAPCRAFT_BUILD_ENVIRONMENT: lxd
         with:
           # Select the example we want to build
           path: "${{ matrix.dir }}"
