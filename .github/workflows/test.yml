@@ -49,17 +49,29 @@ jobs:
             echo "channel=stable" >> $GITHUB_OUTPUT
           fi
 
-      - uses: snapcore/action-build@v1
+      - uses: canonical/craft-actions/snapcraft/pack@a59addd75d04a3002887e699abee4f60bf1c7621 # v1.1.0
         id: build-snap
         env:
           SNAPCRAFT_ENABLE_EXPERIMENTAL_EXTENSIONS: 1
         with:
           # Select the example we want to build
           path: "${{ matrix.dir }}"
-          snapcraft-channel: ${{ steps.snapcraft.outputs.channel }}
+          channel: ${{ steps.snapcraft.outputs.channel }}
+
+      - name: Check snap build output
+        id: check-build-output
+        env:
+          SNAPS: ${{ steps.build-snap.outputs.snaps }}
+        run: |
+          read -ra snap_paths <<< "${SNAPS}"
+          if [ "${#snap_paths[@]}" -ne 1 ]; then
+            echo "Expected exactly one snap per build, got ${#snap_paths[@]}: ${SNAPS}"
+            exit 1
+          fi
+          echo "snap-path=${snap_paths[0]}" >> "$GITHUB_OUTPUT"
 
       # Make sure the snap is installable
-      - run: sudo snap install --dangerous ${{ steps.build-snap.outputs.snap }}
+      - run: sudo snap install --dangerous ${{ steps.check-build-output.outputs.snap-path }}
 
       # Do some testing with the snap
       # - run: ros2-shared-memory.ros2-talker-listener --print
@@ -69,5 +81,5 @@ jobs:
         continue-on-error: true
         with:
           name: snaps
-          path: ${{ steps.build-snap.outputs.snap }}
+          path: ${{ steps.check-build-output.outputs.snap-path }}
           retention-days: 7
