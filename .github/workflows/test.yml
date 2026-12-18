@@ -17,21 +17,28 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       dirs: ${{ steps.dirs.outputs.dirs }}
+      legacy: ${{ steps.dirs.outputs.legacy }}
     steps:
       - uses: actions/checkout@v4
       - id: dirs
-        run: echo "dirs=$(find . -type f -name 'snapcraft.yaml' | sed -r 's|\/snap/[^/]+$||' |sort |uniq |jq --raw-input --slurp --compact-output 'split("\n")[:-1]')" >> $GITHUB_OUTPUT
+        run: |
+          dirs=$(find . -type f -name 'snapcraft.yaml' | sed -r 's|\/snap/[^/]+$||' | sort -u | jq -Rsc 'split("\n")[:-1]')
+          echo "dirs=$dirs" >> "$GITHUB_OUTPUT"
+          echo "legacy=$(jq -c 'map(select(test("core18|core20|non_lts_galactic")) | {dir: ., legacy: true})' <<< "$dirs")" >> "$GITHUB_OUTPUT"
 
   # Run snapcraft for each example
   run_tests:
     needs: collect_dirs
-    runs-on: ubuntu-latest
+    # The older runner kernel avoids the AppArmor regression (LP #2174837).
+    # https://bugs.launchpad.net/ubuntu/+source/linux/+bug/2174837
+    runs-on: ${{ matrix.legacy && 'ubuntu-22.04' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
       matrix:
         dir: ${{ fromJson(needs.collect_dirs.outputs.dirs) }}
         exclude:
          - dir: "./github_action_private_source/snapcraft.yaml"
+        include: ${{ fromJson(needs.collect_dirs.outputs.legacy) }}
     name: "Snap ${{ matrix.dir }}"
     steps:
       - uses: actions/checkout@v4
@@ -49,14 +56,26 @@ jobs:
             echo "channel=stable" >> $GITHUB_OUTPUT
           fi
 
+      # The pack action uses its channel input only when LXD is not installed.
+      - name: Select LXD track for legacy Snapcraft
+        if: matrix.legacy
+        run: |
+          if snap list lxd >/dev/null 2>&1; then
+            sudo snap refresh lxd --channel=5.21/stable
+          fi
+
       - uses: canonical/craft-actions/snapcraft/pack@a59addd75d04a3002887e699abee4f60bf1c7621 # v1.1.0
         id: build-snap
         env:
           SNAPCRAFT_ENABLE_EXPERIMENTAL_EXTENSIONS: 1
+          SNAPCRAFT_BUILD_ENVIRONMENT: ${{ matrix.legacy && 'lxd' || '' }}
         with:
           # Select the example we want to build
           path: "${{ matrix.dir }}"
           channel: ${{ steps.snapcraft.outputs.channel }}
+          lxd-channel: ${{ matrix.legacy && '5.21/stable' || '' }}
+          # Snapcraft 7 does not accept the action's default --verbosity flag.
+          verbosity: ${{ steps.snapcraft.outputs.channel != '7.x/stable' && 'debug' || '' }}
 
       - name: Check snap build output
         id: check-build-output
