@@ -29,7 +29,8 @@ jobs:
   # Run snapcraft for each example
   run_tests:
     needs: collect_dirs
-    # The older runner kernel avoids the AppArmor regression in LP #2174837.
+    # The older runner kernel avoids the AppArmor regression (LP #2174837).
+    # https://bugs.launchpad.net/ubuntu/+source/linux/+bug/2174837
     runs-on: ${{ matrix.legacy && 'ubuntu-22.04' || 'ubuntu-latest' }}
     strategy:
       fail-fast: false
